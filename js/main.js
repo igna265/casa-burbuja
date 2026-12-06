@@ -445,6 +445,8 @@
       $('#zoomIn').onclick = () => this.view.zoomBy(1.2);
       $('#zoomOut').onclick = () => this.view.zoomBy(1 / 1.2);
       $('#wallsBtn').onclick = () => this.setWalls({ cut: 'up', up: 'down', down: 'cut' }[this.wallMode]);
+      const tUI = () => document.body.classList.toggle('ui-hidden'); $('#uiToggle').onclick = tUI; window.addEventListener('keydown', (e) => { if (e.key.toLowerCase() === 'h' && e.target.tagName !== 'INPUT') tUI(); });
+      if (window.innerWidth < 600) $('#livePanel').classList.add('min');
       $('#isoBtn').onclick = () => this.view.isoView();
       $('#topBtn').onclick = () => { const on = !this.view.cam.top; this.view.setTopView(on); $('#topBtn').textContent = on ? '3D' : '⬒'; };
       $('#settingsClose').onclick = () => { $('#settings').hidden = true; };

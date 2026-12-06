@@ -256,3 +256,10 @@ body.ar #app::after { display: none; }
   #pausedBanner { top: 12px; }
   #settings, #quests, #arSheet { top: 60px; }
 }
+
+/* ocultar interfaz */
+#uiToggle { position: absolute; z-index: 70; right: 8px; bottom: calc(8px + var(--sab)); width: 44px; height: 44px; padding: 0; font-size: 18px; }
+body:not(.ui-hidden) #uiToggle { bottom: auto; top: calc(var(--sat) + 100px); right: auto; left: 8px; width: 36px; height: 36px; font-size: 14px; }
+body.ui-hidden #topbar, body.ui-hidden .panel, body.ui-hidden #logPanel, body.ui-hidden #viewctl, body.ui-hidden #toasts, body.ui-hidden #pausedBanner, body.ui-hidden #popup { display: none !important; }
+@media (max-width: 600px) { #logPanel { display: none; } #livePanel.min .needs, #livePanel.min #mood { display: none; } }
+@media (min-width: 900px) { body:not(.ui-hidden) #uiToggle { top: 10px; left: auto; right: 300px; } }
