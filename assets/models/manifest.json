@@ -1,0 +1,62 @@
+{
+  "bed": {
+    "file": "bedDouble.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "sofa": {
+    "file": "loungeSofa.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "chair": {
+    "file": "chairRounded.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "table": {
+    "file": "table.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "stove": {
+    "file": "kitchenStove.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "fridge": {
+    "file": "kitchenFridge.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "sink": {
+    "file": "bathroomSink.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "shower": {
+    "file": "shower.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "tv": {
+    "file": "televisionVintage.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "stereo": {
+    "file": "radio.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "bookshelf": {
+    "file": "bookcaseOpen.glb",
+    "rotY": 0,
+    "unit": 2
+  },
+  "plant": {
+    "file": "pottedPlant.glb",
+    "rotY": 0,
+    "unit": 2
+  }
+}

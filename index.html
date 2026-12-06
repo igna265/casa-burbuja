@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Casa Burbuja" />
+  <meta name="theme-color" content="#07050f" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Casa Burbuja · prototipo jugable</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="stage"></div>
+
+    <header id="topbar">
+      <div class="logo"><span class="logo-bubble">✦</span><b>CASA</b><i>//BURBUJA</i></div>
+      <div class="funds glass" id="funds" title="Chispas: moneda del hogar">✦ 0</div>
+      <div class="menu">
+        <button class="gloss lime" id="saveBtn" title="Guardar partida" aria-label="Guardar">💾</button>
+        <button class="gloss lime" id="loadBtn" title="Cargar partida guardada" aria-label="Cargar">📂</button>
+        <button class="gloss violet" id="questBtn" title="Misiones" aria-label="Misiones">📜</button>
+        <button class="gloss pink" id="arBtn" title="Modo AR" aria-label="Modo AR">AR</button>
+        <button class="gloss chrome" id="settingsBtn" title="Ajustes" aria-label="Ajustes">⚙</button>
+      </div>
+      <div class="clock glass">
+        <span id="day">DÍA 1</span><span id="time">08:00</span>
+        <div class="speeds">
+          <button class="gloss" data-speed="0" title="Pausa" aria-label="Pausa">❚❚</button>
+          <button class="gloss" data-speed="1" title="Normal" aria-label="Normal">▶</button>
+          <button class="gloss" data-speed="2" title="Rápido" aria-label="Rápido">▶▶</button>
+          <button class="gloss" data-speed="3" title="Muy rápido" aria-label="Muy rápido">▶▶▶</button>
+          <button class="gloss violet" id="stepBtn" title="Avanzar 1 minuto" aria-label="Avanzar un minuto">+1′</button>
+        </div>
+      </div>
+      <div class="modes">
+        <button class="gloss" data-mode="live">VIVIR</button>
+        <button class="gloss pink" data-mode="build">CONSTRUIR</button>
+      </div>
+    </header>
+    <div id="pausedBanner">⏸ TIEMPO EN PAUSA // CONSTRUIR</div>
+
+    <!-- Modo Vivir -->
+    <section id="livePanel" class="panel">
+      <div class="win-title"><span>▣ sim_status.exe</span><i><button id="sheetToggle" title="Plegar o desplegar">_</button><b>□</b><b>×</b></i></div>
+      <div class="char-tabs" id="charTabs"></div>
+      <div class="char-body">
+        <div>
+          <div class="needs" id="needs"></div>
+          <div class="mood" id="mood"></div>
+        </div>
+        <div>
+          <div class="status" id="status"></div>
+          <div class="chips" id="traits"></div>
+        </div>
+      </div>
+      <div class="orders" id="orders"></div>
+      <div class="hint" id="orderHint">Toca un personaje para elegirlo y un objeto para ver qué ofrece.</div>
+    </section>
+
+    <!-- Modo Construir -->
+    <section id="buildPanel" class="panel" hidden>
+      <div class="win-title"><span>▣ build_mode.exe</span><i><b>_</b><b>□</b><b>×</b></i></div>
+      <div class="tools" id="tools">
+        <button class="gloss chrome" data-tool="select">👆 Elegir</button>
+        <button class="gloss violet" data-tool="room">⬛ Cuarto</button>
+        <button class="gloss violet" data-tool="door">🚪 Puerta</button>
+        <button class="gloss violet" data-tool="window">🪟 Ventana</button>
+      </div>
+      <div class="cats" id="cats"></div>
+      <div class="catalog" id="catalog"></div>
+      <div class="selbox" id="selbox"><span>Elige un objeto del catálogo o una herramienta.</span></div>
+    </section>
+
+    <aside id="logPanel" class="glass collapsed">
+      <div class="win-title"><span>▣ log.txt</span><i><button id="logToggle" title="Desplegar">▾</button></i></div>
+      <ul id="log"></ul>
+    </aside>
+
+    <aside id="viewctl" class="glass">
+      <button class="gloss" id="rotL" title="Girar cámara (Q)" aria-label="Girar a la izquierda">⟲</button>
+      <button class="gloss" id="rotR" title="Girar cámara (E)" aria-label="Girar a la derecha">⟳</button>
+      <button class="gloss" id="zoomIn" title="Acercar" aria-label="Acercar">＋</button>
+      <button class="gloss" id="zoomOut" title="Alejar" aria-label="Alejar">－</button>
+      <button class="gloss wide" id="wallsBtn" title="Altura de paredes">MUROS: CORTE</button>
+      <button class="gloss wide" id="topBtn" title="Vista superior / 3D">PLANTA</button>
+    </aside>
+
+    <div id="toasts"></div>
+    <div id="popup" class="glass" hidden></div>
+
+    <div id="settings" class="glass" hidden>
+      <div class="win-title"><span>▣ config.sys</span><i><button id="settingsClose">×</button></i></div>
+      <label>Gráficos
+        <span class="row" id="qualityRow">
+          <button class="gloss" data-q="mix">Mezcla</button><button class="gloss" data-q="low">PS1</button><button class="gloss" data-q="med">Retro</button><button class="gloss" data-q="high">Clásico</button>
+        </span>
+      </label>
+      <label>Filtro CRT (tramado, viñeta) <input type="checkbox" id="crtToggle" /></label>
+      <label>Panel de depuración <input type="checkbox" id="debugToggle" /></label>
+      <h4>📍 Colocación del hogar (simula AR)</h4>
+      <label>Mover X <input type="range" id="arX" min="-6" max="6" step="0.1" value="0" /></label>
+      <label>Mover Z <input type="range" id="arZ" min="-6" max="6" step="0.1" value="0" /></label>
+      <label>Girar <input type="range" id="arRot" min="-180" max="180" step="5" value="0" /></label>
+      <label>Escala <input type="range" id="arScale" min="0.5" max="1.4" step="0.05" value="1" /></label>
+      <div class="row"><button class="gloss" id="arReset">Restablecer colocación</button></div>
+      <h4>🧠 Pesos de autonomía</h4>
+      <label>Distancia <input type="range" id="wDist" min="0" max="0.05" step="0.002" /></label>
+      <label>Urgencia bajo umbral <input type="range" id="wUrg" min="1" max="3" step="0.1" /></label>
+      <label>Puntuación mínima <input type="range" id="wMin" min="0" max="0.3" step="0.01" /></label>
+      <h4>💾 Partida</h4>
+      <div class="row">
+        <button class="gloss lime" id="exportBtn">Exportar JSON</button>
+        <button class="gloss lime" id="importBtn">Importar JSON</button>
+        <button class="gloss pink" id="resetBtn">Nueva partida</button>
+        <input type="file" id="importFile" accept="application/json,.json" hidden />
+      </div>
+    </div>
+    <video id="arVideo" playsinline muted hidden></video>
+    <div id="arSheet" class="glass" hidden>
+      <div class="win-title"><span>▣ ar_mode.exe</span><i><button id="arClose">×</button></i></div>
+      <div class="ar-opts"></div>
+      <div class="hint ar-note"></div>
+    </div>
+    <div id="arHud" class="glass" hidden>
+      <div id="arMsg" class="hint"></div>
+      <div class="ar-btns">
+        <button class="gloss" id="arRotL">⟲</button><button class="gloss" id="arRotR">⟳</button>
+        <button class="gloss" id="arSmall">－</button><button class="gloss" id="arBig">＋</button>
+        <button class="gloss lime" id="arPlace">Fijar aquí</button><button class="gloss pink" id="arExit">Salir</button>
+      </div>
+    </div>
+    <div id="quests" class="glass" hidden>
+      <div class="win-title"><span>▣ misiones.txt</span><i><button id="questClose">×</button></i></div>
+      <ul id="questList"></ul>
+      <div class="hint" id="questDone"></div>
+    </div>
+    <div id="debug" class="glass" hidden></div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="vendor/fflate.min.js"></script>
+  <script src="vendor/USDZExporter.js"></script>
+  <script src="js/util.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/house.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="assets/models/pack.js"></script>
+  <script src="js/models.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/ar.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
