@@ -20,10 +20,10 @@
       this.renderer.shadowMap.type = T.PCFSoftShadowMap;
       container.appendChild(this.renderer.domElement);
       this.scene = new T.Scene();
-      this.scene.fog = new T.Fog(0x241a3a, 70, 130);
+      this.scene.fog = new T.Fog(0x241a3a, 110, 260);
       this.scene.background = new T.Color(0x241a3a);
-      this.camera = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 400);
-      this.cam = { az: 0, azTarget: 0, elev: 0.62, elevTarget: 0.62, zoom: 1, target: new T.Vector3(0, 0, 0.5), top: false };
+      this.camera = new T.PerspectiveCamera(32, 1, 0.1, 600);
+      this.cam = new CB.OrbitCam(this.camera);
       this.wallMode = 'cut';
       this.ar = { x: 0, z: 0, rot: 0, scale: 1 };
       this.root = new T.Group();
@@ -38,6 +38,7 @@
       this.selectedObj = null; this.selectedChar = null; this.selectedRoom = null;
       this.buildMode = false;
       this.setupLights();
+      this.env = new CB.Environment(this);
       this.styleMix = true;
       this.setQuality('mix');
       this.raycaster = new T.Raycaster();
@@ -54,7 +55,7 @@
       const sun = (this.sun = new T.DirectionalLight(0xfff0d8, 0.78));
       sun.position.set(-9, 16, 7);
       sun.castShadow = true;
-      const s = sun.shadow.camera; s.left = -16; s.right = 16; s.top = 16; s.bottom = -16; s.near = 1; s.far = 50;
+      const s = sun.shadow.camera; s.left = -24; s.right = 24; s.top = 24; s.bottom = -24; s.near = 1; s.far = 120;
       sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02;
       this.scene.add(sun); this.scene.add(sun.target);
       this.ambient = new T.AmbientLight(0xffe8ff, 0.18); this.scene.add(this.ambient);
@@ -104,15 +105,20 @@
       if (day > 0.001) {
         this.sun.color.copy(lerp(0xff8a4a, 0xfff0d8, Math.min(1, day * 1.8)));
         this.sun.intensity = 0.28 + 0.55 * day;
-        this.sun.position.set(-Math.cos(a) * 14, 3 + Math.sin(a) * 13, 6);
+        this.sun.position.set(-Math.cos(a) * 40, 8 + Math.sin(a) * 38, 18);
       } else {
-        this.sun.color.setHex(0x7d7fff); this.sun.intensity = 0.16; this.sun.position.set(6, 12, -6);
+        this.sun.color.setHex(0x7d7fff); this.sun.intensity = 0.16; this.sun.position.set(18, 36, -18);
       }
       this.hemi.intensity = 0.26 + 0.36 * day;
       this.hemi.color.copy(lerp(0x6a55a8, 0xfff4e0, day));
       this.ambient.intensity = 0.12 + 0.08 * day;
       const bg = day > 0.001 ? lerp(0xff9a6a, 0x9cc9f0, Math.min(1, day * 1.6)) : lerp(0x1a1230, 0x241a3a, 0.5);
-      if (!this.arMode) { this.scene.background.copy(bg); this.scene.fog.color.copy(bg); }
+      if (!this.arMode) {
+        this.scene.background.copy(bg); this.scene.fog.color.copy(bg);
+        const top = day > 0.001 ? lerp(0x3d6fc4, 0x5a93dd, Math.min(1, day * 1.4)) : new T.Color(0x0d0a22);
+        this.env.setSky(top, bg);
+      }
+      this.env.update(low);
       const lampI = 0.08 + 1.0 * low;
       for (const l of this.lamps || []) l.intensity = lampI;
       if (this.bulbMat) this.bulbMat.color.copy(lerp(0x8a6a40, 0xffc070, 0.4 + 0.6 * low));
@@ -150,41 +156,26 @@
     g2l(gx, gz, y) { return new T.Vector3(gx - this.W / 2, y || 0, gz - this.D / 2); }
 
     // ---------- cámara ----------
-    rotateCamera(dir) { this.cam.azTarget += dir * (Math.PI / 2); }
-    zoomBy(f) { this.cam.zoom = CB.clamp(this.cam.zoom * f, 0.55, 3.2); }
-    setTopView(on) { this.cam.top = on; this.cam.elevTarget = on ? 1.5 : 0.62; }
-    pan(dxPx, dyPx) {
-      const h = this.container.clientHeight || 1;
-      const scale = (this.viewH / h);
-      const right = new T.Vector3(), up = new T.Vector3();
-      this.camera.matrixWorld.extractBasis(right, up, new T.Vector3());
-      const fwd = new T.Vector3(up.x, 0, up.z).normalize();
-      right.y = 0; right.normalize();
-      this.cam.target.addScaledVector(right, -dxPx * scale);
-      this.cam.target.addScaledVector(fwd, dyPx * scale / Math.max(0.3, Math.sin(this.cam.elev)));
-      this.cam.target.x = CB.clamp(this.cam.target.x, -14, 14); this.cam.target.z = CB.clamp(this.cam.target.z, -12, 12);
+    rotateCamera(dir) { this.cam.rotate(dir * (Math.PI / 4)); }
+    orbit(dAz, dEl) { this.cam.rotate(dAz, dEl); }
+    zoomBy(f, clientX, clientY) {
+      let focus = null;
+      if (clientX != null) { const p = this.pick(clientX, clientY); if (p.gx != null) focus = this.g2l(p.gx, p.gz); }
+      this.cam.zoomBy(f, focus);
     }
-    updateCamera(force) {
-      const c = this.cam;
-      c.az += (c.azTarget - c.az) * (force ? 1 : 0.16);
-      c.elev += (c.elevTarget - c.elev) * (force ? 1 : 0.16);
-      const base = Math.PI / 4 + c.az, r = 60;
-      const dir = new T.Vector3(Math.sin(base) * Math.cos(c.elev), Math.sin(c.elev), Math.cos(base) * Math.cos(c.elev));
-      this.camera.position.copy(c.target).addScaledVector(dir, r);
-      this.camera.up.set(0, 1, 0);
-      if (c.elev > 1.45) this.camera.up.set(-Math.sin(base), 0, -Math.cos(base));
-      this.camera.lookAt(c.target);
-      this.viewH = 15 / c.zoom;
-      const narrow = CB.clamp(0.95 / this.aspect, 1, 2.2);
-      this.viewH *= narrow;
-      const shift = this.aspect < 0.8 ? this.viewH * 0.16 : 0; // en vertical, sube la casa por encima de la hoja inferior
-      this.camera.top = this.viewH / 2 - shift; this.camera.bottom = -this.viewH / 2 - shift;
-      this.camera.left = (-this.viewH * this.aspect) / 2; this.camera.right = (this.viewH * this.aspect) / 2;
-      this.camera.updateProjectionMatrix();
+    setTopView(on) { this.cam.setTop(on); }
+    isoView() { this.cam.iso(); }
+    pan(dxPx, dyPx) { this.cam.pan(dxPx, dyPx, this.container.clientHeight || 1); }
+    updateCamera(force, dt) {
+      this.cam.update(dt, this.aspect || 1, force);
+      // en vertical, sube la casa por encima de la hoja inferior
+      const w = this.container.clientWidth || 1, h = this.container.clientHeight || 1;
+      if (this.aspect < 0.8) this.camera.setViewOffset(w, h, 0, h * 0.14, w, h); else this.camera.clearViewOffset();
       // dirección horizontal de la cámara en coordenadas locales del hogar (para recortar paredes)
-      const local = dir.clone().applyAxisAngle(new T.Vector3(0, 1, 0), -this.ar.rot);
-      const sig = (local.x > 0 ? 'E' : 'W') + (local.z > 0 ? 'S' : 'N') + (c.elev > 1.2 ? 'T' : '');
-      if (sig !== this.camSig) { this.camSig = sig; this.camLocal = local; if (!force) this.buildWalls(); }
+      const local = this.cam.viewDir().applyAxisAngle(new T.Vector3(0, 1, 0), -this.ar.rot);
+      const sig = (local.x > 0 ? 'E' : 'W') + (local.z > 0 ? 'S' : 'N') + (this.cam.el > 1.2 ? 'T' : '');
+      this.camLocal = local;
+      if (sig !== this.camSig) { this.camSig = sig; if (!force) this.buildWalls(); }
     }
 
     setCrt(on) { this.styleMix = false; this.post.material.uniforms.strength.value = on ? 1 : 0; }
@@ -218,37 +209,22 @@
 
     // ---------- terreno exterior ----------
     buildLot() {
-      const g = this.groups.lot, W = this.W, D = this.D;
-      const grassT = M.tex.grass().clone(); grassT.needsUpdate = true; grassT.repeat.set(W + 16, D + 16);
-      const grass = new T.Mesh(new T.PlaneGeometry(W + 16, D + 16), M.mat(0xffffff, { map: grassT }));
-      grass.rotation.x = -Math.PI / 2; grass.receiveShadow = true; g.add(grass);
-      // calle al norte y acera
-      const road = new T.Mesh(new T.PlaneGeometry(W + 16, 3.2), M.mat(0x5d5a6e)); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.006, -D / 2 - 3.2); road.receiveShadow = true; g.add(road);
-      for (let x = -W / 2 - 7; x < W / 2 + 8; x += 2) { const l = new T.Mesh(new T.PlaneGeometry(0.9, 0.12), M.mat(0xfff3a0)); l.rotation.x = -Math.PI / 2; l.position.set(x, 0.01, -D / 2 - 3.2); g.add(l); }
-      const paveT = M.tex.pavement().clone(); paveT.needsUpdate = true; paveT.repeat.set(W + 16, 1);
-      const walk = new T.Mesh(new T.PlaneGeometry(W + 16, 1.2), M.mat(0xffffff, { map: paveT })); walk.rotation.x = -Math.PI / 2; walk.position.set(0, 0.008, -D / 2 - 1.0); walk.receiveShadow = true; g.add(walk);
-      // farola y buzón (detalle de barrio)
-      const post = M.cyl(g, 0.06, 0.08, 2.6, M.chrome(), 3, 1.3, -D / 2 - 1.3);
-      M.sph(g, 0.2, M.mat(0xfff7c8, { emissive: 0x665522 }), 3, 2.7, -D / 2 - 1.3);
-      M.box(g, 0.35, 0.3, 0.5, M.gloss(0x2fd3d9), -3, 1.0, -D / 2 - 0.7); M.cyl(g, 0.04, 0.04, 0.9, M.mat(0x8a5530), -3, 0.45, -D / 2 - 0.7);
-      this.lotDynamic = new T.Group(); g.add(this.lotDynamic);
+      this.lotDynamic = new T.Group(); this.groups.lot.add(this.lotDynamic);
+      this.fitLot();
+    }
+    /** Ajusta entorno, sombras y límites de cámara al tamaño del lote. */
+    fitLot() {
+      this.W = this.house.W; this.D = this.house.D;
+      this.env.build(this.W, this.D);
+      const e = Math.max(this.W, this.D) / 2 + 6, s = this.sun.shadow.camera;
+      s.left = -e; s.right = e; s.top = e; s.bottom = -e; s.updateProjectionMatrix();
+      this.cam.bounds = { x: this.W / 2 + 8, z: this.D / 2 + 8 };
     }
 
     buildLotDynamic() {
       const g = this.lotDynamic; g.clear();
       const H = this.house;
-      for (const [x, z] of H.data.blocked) { const t = M.pine(2.4 + ((x * 7 + z) % 3) * 0.4); t.position.copy(this.g2l(x + 0.5, z + 0.5)); g.add(t); }
-      // anillo de pinos y setos fuera de la parcela (decorado)
-      const W = this.W, D = this.D;
-      for (let i = 0; i < 26; i++) {
-        const a = (i / 26) * Math.PI * 2, rr = 1 + ((i * 37) % 5) * 0.35;
-        const x = W / 2 + Math.cos(a) * (W / 2 + rr), z = D / 2 + Math.sin(a) * (D / 2 + rr);
-        if (z < -1) continue; // no sobre la calle
-        const t = M.pine(2.2 + (i % 4) * 0.45); t.position.copy(this.g2l(x, z)); g.add(t);
-      }
-      for (const r of H.data.rooms) for (let x = r.x; x < r.x + r.w; x++) {
-        if (!H.roomAt(x, r.z + r.d) && H.inBounds(x, r.z + r.d) && !H.isBlockedCell(x, r.z + r.d) && (x % 3)) { const h = M.hedge(0.95); h.position.copy(this.g2l(x + 0.5, r.z + r.d + 0.45)); g.add(h); }
-      }
+      for (const [x, z] of H.data.blocked) { const t = M.tree3d(x * 31 + z); t.position.copy(this.g2l(x + 0.5, z + 0.5)); g.add(t); }
       const bushes = [[1, 4, 0xff5fb8], [1, 8, null], [5, 12, 0xffe96b], [9, 11, 0xff5fb8], [12, 1, null], [15, 6, 0xb6f23d], [15, 2, 0xffffff], [8, 13, 0xffe96b], [3, 13, null]];
       for (const [x, z, f] of bushes) if (!H.roomAt(x, z) && !H.isBlockedCell(x, z)) { const b = M.bush(f); b.position.copy(this.g2l(x + 0.5, z + 0.5)); g.add(b); }
       // sendero desde cada puerta exterior hasta la acera
@@ -267,6 +243,7 @@
     syncHouse(force) {
       if (!force && this.houseVersion === this.house.version) return;
       this.houseVersion = this.house.version;
+      if (this.house.W !== this.W || this.house.D !== this.D) this.fitLot();
       this.buildFloors();
       this.buildWalls();
       this.buildObjects();
@@ -302,7 +279,7 @@
     }
 
     isLowered(w) {
-      if (this.wallMode === 'down' || (this.cam.elev > 1.2 && this.wallMode !== 'up')) return true;
+      if (this.wallMode === 'down' || (this.cam.el > 1.2 && this.wallMode !== 'up')) return true;
       if (this.wallMode === 'up') return false;
       if (this.occluders && this.occluders.has(w.key)) return true; // tapa a un personaje
       if (w.a && w.b) return false; // interiores altas
@@ -644,7 +621,7 @@
       this.time += dt;
       this.alpha = alpha;
       this.syncHouse(false);
-      if (!this.arMode) { this.updateCamera(false); this.updateOccluders(); }
+      if (!this.arMode) { this.updateCamera(false, dt); this.updateOccluders(); }
       for (const c of this.sim.chars) { const v = this.charViews.get(c.id); if (v) this.animateChar(c, v, dt); }
       // puertas que se abren al acercarse alguien
       for (const d of this.doors) {

@@ -123,3 +123,26 @@ El enlace de claude.ai corre dentro de un marco que bloquea cámara, sensores y 
 ## Modelos de Kenney (CC0)
 
 `assets/models/` incluye 12 muebles del **Furniture Kit de Kenney** (kenney.nl, licencia CC0; ver `LICENSE-kenney.txt`): cama, sofá, silla, mesa, cocina, nevera, lavabo, ducha, tele CRT vintage, radio, librero y planta. `manifest.json` los asigna al catálogo con `"unit": 2`: los modelos de Kenney miden 1 unidad = 2 m, así que se cargan a escala real y solo se reducen si no caben en su huella. El escritorio CRT, la lámpara de lava, el maletín, la consola y la alfombra de estrellas siguen siendo modelos propios. Si borras `manifest.json`, el juego vuelve a usar los modelos procedurales.
+
+## Desarrollo: correr, construir y desplegar
+
+- **Correr en local:** `node serve.js` y abrir http://localhost:8123. No hay paso de compilación: son scripts clásicos más Three.js r147 en `vendor/`.
+- **Pruebas:** `node tests/logic.test.js` y `node tests/progress.test.js`.
+- **Modelos:** después de cambiar `assets/models/`, ejecuta `node tools/embed-models.js`, que regenera `pack.js`.
+- **Desplegar:** `git push` a `main`. GitHub Pages publica en https://igna265.github.io/casa-burbuja/ en ~1 minuto.
+
+## Rehacer el modo Construir — Etapa 1: escena 3D, terreno grande y cámara orbital
+
+- **Cámara** (`js/camera.js`): perspectiva con órbita libre de 360°, inclinación, zoom suave hacia el cursor, desplazamiento y amortiguación independiente de los fps. Atajos **ISO** (I) y **planta** (O).
+  - Ratón: arrastrar = desplazar; botón derecho o central = rotar e inclinar; rueda = zoom.
+  - Táctil: un dedo = desplazar; pellizco = zoom; girar dos dedos = rotar; dos dedos arriba/abajo = inclinar.
+  - Teclado: Q/E rotar 45°, WASD/flechas desplazar, Z/X inclinar, +/− zoom.
+- **Entorno** (`js/environment.js`):
+  - Cielo con degradado que sigue la hora.
+  - Terreno de 220 m: llano alrededor del lote y colinas suaves a lo lejos. El césped tiene variación de color de baja frecuencia para que no se note la repetición.
+  - Lote con césped segado, bordillo y mojones.
+  - Calle con líneas, acera y farolas que se encienden de noche.
+  - Unos 140 árboles 3D (pinos y frondosos) con `InstancedMesh`: 7 llamadas de dibujo en total.
+- **Lote por datos y ampliable** (`house.data.lot`, 32×26 m por defecto, máximo 48×40). Herramienta **📐 Lote** en Construir: amplía hacia el este y el sur sin mover lo construido.
+- **Guardado versionado:** v2 con `CB.migrateSave`; las partidas v1 se migran solas.
+- **Rendimiento** (1280×800, navegador de pruebas): 22,3 → 18,9 ms por fotograma; 1983 → 1787 llamadas de dibujo.

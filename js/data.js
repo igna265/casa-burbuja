@@ -5,7 +5,9 @@
 
   CB.CONFIG = {
     // Cuadrícula lógica: origen en la esquina noroeste (celda 0,0). +x = este, +z = sur. 1 celda = 1 m.
-    grid: { w: 18, d: 14 },
+    grid: { w: 32, d: 26 }, // lote por defecto (ampliable hasta lotMax)
+    lotMax: { w: 48, d: 40 },
+    lotCostPerCell: 2,
     wallHeight: 2.4,
     room: { minW: 2, minD: 2, costPerCell: 10 },
     door: { cost: 60 },
@@ -149,6 +151,7 @@
   CB.START = {
     funds: 3200,
     house: {
+      lot: { w: 32, d: 26 },
       nextId: 100,
       blocked: [[16, 3], [16, 10], [0, 12], [14, 9], [1, 1]],
       rooms: [

@@ -77,6 +77,26 @@ test('no permite comprar sin fondos', () => {
   assert.ok(/insuficientes/.test(house.buy('arcade', 6, 4, 0).reason));
 });
 
+test('lote: se amplía al este y al sur sin mover la casa, con coste y máximo', () => {
+  const { house } = fresh();
+  const f0 = house.funds, r0 = JSON.stringify(house.data.rooms);
+  const r = house.expandLot(4, 0);
+  assert.ok(r.ok, r.reason);
+  assert.strictEqual(house.W, 36);
+  assert.strictEqual(house.funds, f0 - 4 * 26 * CB.CONFIG.lotCostPerCell);
+  assert.strictEqual(JSON.stringify(house.data.rooms), r0);
+  assert.ok(house.canCreateRoom(33, 5, 3, 3).ok, 'se puede construir en la zona nueva');
+  assert.ok(/máximo/.test(house.expandLot(20, 0).reason));
+});
+test('guardado: una partida v1 (sin lote) se migra a v2', () => {
+  const v1 = { version: 1, funds: 100, house: CB.deepClone(CB.START.house), sim: CB.deepClone(CB.START.sim) };
+  delete v1.house.lot;
+  const s = CB.migrateSave(v1);
+  assert.strictEqual(s.version, CB.SAVE_VERSION);
+  assert.deepStrictEqual(s.house.lot, { w: CB.CONFIG.grid.w, d: CB.CONFIG.grid.d });
+  assert.throws(() => CB.migrateSave({ version: 99, house: {}, sim: {} }), /más nueva/);
+});
+
 console.log('Simulación');
 test('hay ruta Sala→Dormitorio por la puerta y desaparece sin ella', () => {
   const { house, sim } = fresh();

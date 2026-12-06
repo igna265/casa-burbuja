@@ -69,6 +69,7 @@
         <button class="gloss violet" data-tool="room">⬛ Cuarto</button>
         <button class="gloss violet" data-tool="door">🚪 Puerta</button>
         <button class="gloss violet" data-tool="window">🪟 Ventana</button>
+        <button class="gloss chrome" data-tool="lot">📐 Lote</button>
       </div>
       <div class="cats" id="cats"></div>
       <div class="catalog" id="catalog"></div>
@@ -86,7 +87,7 @@
       <button class="gloss" id="zoomIn" title="Acercar" aria-label="Acercar">＋</button>
       <button class="gloss" id="zoomOut" title="Alejar" aria-label="Alejar">－</button>
       <button class="gloss wide" id="wallsBtn" title="Altura de paredes">MUROS: CORTE</button>
-      <button class="gloss wide" id="topBtn" title="Vista superior / 3D">PLANTA</button>
+      <button class="gloss" id="isoBtn" title="Vista isométrica clásica (I)">ISO</button><button class="gloss" id="topBtn" title="Vista de planta (O)">⬒</button>
     </aside>
 
     <div id="toasts"></div>
@@ -152,6 +153,8 @@
   <script src="js/progress.js"></script>
   <script src="assets/models/pack.js"></script>
   <script src="js/models.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/environment.js"></script>
   <script src="js/render.js"></script>
   <script src="js/ar.js"></script>
   <script src="js/main.js"></script>

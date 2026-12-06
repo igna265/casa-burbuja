@@ -8,9 +8,10 @@
 
   class House {
     constructor(data, funds) {
-      this.W = CB.CONFIG.grid.w;
-      this.D = CB.CONFIG.grid.d;
       this.data = CB.deepClone(data);
+      if (!this.data.lot) this.data.lot = { w: CB.CONFIG.grid.w, d: CB.CONFIG.grid.d };
+      this.W = this.data.lot.w;
+      this.D = this.data.lot.d;
       this.funds = funds;
       this.sessionBought = new Set();
       this.level = Infinity; // nivel del hogar (lo fija el sistema de progreso) // objetos comprados en la sesión de construcción actual
@@ -242,6 +243,21 @@
       return ok({ refund, def: this.def(o) });
     }
 
+    // ---------- lote ----------
+    /** Amplía el lote hacia el este (dw) o el sur (dd): las celdas existentes no cambian de coordenadas. */
+    lotExpandCost(dw, dd) { return ((this.W + dw) * (this.D + dd) - this.W * this.D) * CB.CONFIG.lotCostPerCell; }
+    expandLot(dw, dd) {
+      const max = CB.CONFIG.lotMax;
+      if (this.W + dw > max.w || this.D + dd > max.d) return fail('El lote ya tiene el tamaño máximo (' + max.w + '×' + max.d + ' m).');
+      const cost = this.lotExpandCost(dw, dd);
+      if (cost > this.funds) return fail('Fondos insuficientes: cuesta ' + CB.fmtMoney(cost) + '.');
+      this.data.lot = { w: this.W + dw, d: this.D + dd };
+      this.W = this.data.lot.w; this.D = this.data.lot.d;
+      this.funds -= cost;
+      this.rebuild();
+      return ok({ cost, w: this.W, d: this.D });
+    }
+
     // ---------- habitaciones ----------
     rectProblem(x, z, w, d, ignoreRoomId) {
       const { minW, minD } = CB.CONFIG.room;
@@ -419,6 +435,20 @@
       return best;
     }
   }
+
+  /* ---------- guardado versionado ----------
+     v1: sin lote (cuadrícula fija 18×14) → v2: house.lot. Cada migración sube una versión. */
+  CB.SAVE_VERSION = 2;
+  const MIGRATIONS = {
+    1: (s) => { s.house.lot = { w: CB.CONFIG.grid.w, d: CB.CONFIG.grid.d }; s.version = 2; return s; },
+  };
+  CB.migrateSave = function (save) {
+    const s = CB.deepClone(save);
+    if (!s || !s.house || !s.sim || typeof s.version !== 'number') throw new Error('archivo no válido');
+    if (s.version > CB.SAVE_VERSION) throw new Error('la partida es de una versión más nueva del juego');
+    while (s.version < CB.SAVE_VERSION) { const m = MIGRATIONS[s.version]; if (!m) throw new Error('versión ' + s.version + ' sin migración'); m(s); }
+    return s;
+  };
 
   CB.House = House;
   if (typeof module !== 'undefined') module.exports = CB;

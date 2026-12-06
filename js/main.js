@@ -24,7 +24,8 @@
       this.setup(CB.START.funds, CB.START.house, CB.START.sim, CB.START.progress);
       this.view = new CB.View($('#stage'), this.house, this.sim);
       this.view.setSelectedChar(this.selChar);
-      if (window.innerWidth < 600) this.view.cam.zoom = 1.25;
+      this.frameHouse();
+      if (window.innerWidth < 600) this.view.cam.zoom = 0.9;
       try { this.thumbs = CB.View.thumbnails(CB.CATALOG.map((d) => d.id)); } catch (e) { this.thumbs = {}; }
       this.bindUI();
       this.bindPointer();
@@ -53,6 +54,14 @@
       };
       this.view.renderer.setAnimationLoop(frame); // también sirve para WebXR
       this.toast('¡Bienvenido a Casa Burbuja! Selecciona a Lía o a Teo y dales una orden.', 'money');
+    }
+
+    /** Centra la cámara en las habitaciones construidas. */
+    frameHouse() {
+      const R = this.house.data.rooms;
+      if (!R.length) return this.view.cam.lookAt(this.view.g2l(this.house.W / 2, this.house.D / 2), true);
+      const x0 = Math.min(...R.map((r) => r.x)), x1 = Math.max(...R.map((r) => r.x + r.w)), z0 = Math.min(...R.map((r) => r.z)), z1 = Math.max(...R.map((r) => r.z + r.d));
+      this.view.cam.lookAt(this.view.g2l((x0 + x1) / 2, (z0 + z1) / 2), true);
     }
 
     setup(funds, houseData, simData, progressData) {
@@ -287,7 +296,7 @@
         pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pts.size === 2) {
           const [p1, p2] = [...pts.values()];
-          pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), mx: (p1.x + p2.x) / 2, my: (p1.y + p2.y) / 2 };
+          pinch = { d: Math.hypot(p1.x - p2.x, p1.y - p2.y), mx: (p1.x + p2.x) / 2, my: (p1.y + p2.y) / 2, ang: Math.atan2(p2.y - p1.y, p2.x - p1.x) };
           if (this.roomDrag) { this.roomDrag = null; this.view.clearPreview(); }
           down = null;
           return;
@@ -301,10 +310,11 @@
         if (pts.has(e.pointerId)) pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
         if (pinch && pts.size >= 2) {
           const [p1, p2] = [...pts.values()];
-          const d = Math.hypot(p1.x - p2.x, p1.y - p2.y), mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2;
-          if (pinch.d > 10) this.view.zoomBy(d / pinch.d);
-          this.view.pan(mx - pinch.mx, my - pinch.my);
-          pinch = { d, mx, my };
+          const d = Math.hypot(p1.x - p2.x, p1.y - p2.y), mx = (p1.x + p2.x) / 2, my = (p1.y + p2.y) / 2, ang = Math.atan2(p2.y - p1.y, p2.x - p1.x);
+          if (pinch.d > 10) this.view.zoomBy(d / pinch.d, mx, my);
+          let da = ang - pinch.ang; da = Math.atan2(Math.sin(da), Math.cos(da));
+          this.view.orbit(-da, (my - pinch.my) * 0.006);
+          pinch = { d, mx, my, ang };
           this.closePopup();
           return;
         }
@@ -315,6 +325,9 @@
             if (p.cell) { this.roomDrag.end = p.cell; this.updateRoomDrag(); }
           } else if (down.drag && dragsGhost() && down.button === 0) {
             this.updateHover(this.view.pick(e.clientX, e.clientY)); // arrastrar el fantasma con el dedo
+          } else if (down.drag && (down.button === 2 || down.button === 1)) {
+            this.view.orbit(-(e.clientX - down.lx) * 0.008, (e.clientY - down.ly) * 0.006);
+            this.closePopup();
           } else if (down.drag) {
             this.view.pan(e.clientX - down.lx, e.clientY - down.ly);
             this.closePopup();
@@ -346,7 +359,8 @@
       };
       el.addEventListener('pointerup', end);
       el.addEventListener('pointercancel', (e) => { pts.delete(e.pointerId); pinch = null; down = null; });
-      el.addEventListener('wheel', (e) => { e.preventDefault(); this.view.zoomBy(e.deltaY < 0 ? 1.1 : 0.9); }, { passive: false });
+      el.addEventListener('wheel', (e) => { e.preventDefault(); this.view.zoomBy(Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      el.addEventListener('auxclick', (e) => e.preventDefault());
     }
 
     updateRoomDrag() {
@@ -399,6 +413,16 @@
         else if (k === 'r') this.rotate();
         else if (k === 'q') this.view.rotateCamera(-1);
         else if (k === 'e') this.view.rotateCamera(1);
+        else if (k === 'w' || k === 'arrowup') this.view.pan(0, 60);
+        else if (k === 's' || k === 'arrowdown') this.view.pan(0, -60);
+        else if (k === 'a' || k === 'arrowleft') this.view.pan(60, 0);
+        else if (k === 'd' || k === 'arrowright') this.view.pan(-60, 0);
+        else if (k === 'z' || k === 'pageup') this.view.orbit(0, 0.12);
+        else if (k === 'x' || k === 'pagedown') this.view.orbit(0, -0.12);
+        else if (k === '+' || k === '=') this.view.zoomBy(1.2);
+        else if (k === '-') this.view.zoomBy(1 / 1.2);
+        else if (k === 'i') this.view.isoView();
+        else if (k === 'o') { const on = !this.view.cam.top; this.view.setTopView(on); }
         else if (k === 'b') this.setMode(this.mode === 'build' ? 'live' : 'build');
         else if (k === 'escape') { this.closePopup(); if (this.mode === 'build') { this.cancelTool(); this.selObj = null; this.view.setSelection(null); this.renderSelbox(); } }
         else if ((k === 'delete' || k === 'backspace') && this.selObj && this.mode === 'build') this.sell(this.selObj);
@@ -421,7 +445,8 @@
       $('#zoomIn').onclick = () => this.view.zoomBy(1.2);
       $('#zoomOut').onclick = () => this.view.zoomBy(1 / 1.2);
       $('#wallsBtn').onclick = () => this.setWalls({ cut: 'up', up: 'down', down: 'cut' }[this.wallMode]);
-      $('#topBtn').onclick = () => { const on = !this.view.cam.top; this.view.setTopView(on); $('#topBtn').textContent = on ? '3D' : 'PLANTA'; };
+      $('#isoBtn').onclick = () => this.view.isoView();
+      $('#topBtn').onclick = () => { const on = !this.view.cam.top; this.view.setTopView(on); $('#topBtn').textContent = on ? '3D' : '⬒'; };
       $('#settingsClose').onclick = () => { $('#settings').hidden = true; };
       $('#sheetToggle').onclick = () => $('#livePanel').classList.toggle('min');
       $('#crtToggle').onchange = (e) => this.view.setCrt(e.target.checked);
@@ -502,6 +527,14 @@
           '<span class="acts"><button class="gloss violet" data-a="floor">Suelo</button><button class="gloss violet" data-a="wall">Pared</button>' + side('n', 'N') + side('s', 'S') + side('w', 'O') + side('e', 'E') +
           '<button class="gloss pink" data-a="delRoom">' + (this.confirmDelete === r.id ? '¿Seguro? Vende sus objetos' : '🗑 Borrar') + '</button></span>';
       } else {
+        if (this.tool === 'lot') {
+          const H = this.house, max = CB.CONFIG.lotMax;
+          box.innerHTML = '<span>📐 <b>Lote ' + H.W + ' × ' + H.D + ' m</b> (' + H.W * H.D + ' m²) · máximo ' + max.w + ' × ' + max.d + '<br><small>Se amplía hacia el este y el sur; lo construido no se mueve.</small></span>' +
+            '<span class="acts"><button class="gloss lime" data-a="lotW"' + (H.W + 4 > max.w ? ' disabled' : '') + '>+4 m ancho · ' + CB.fmtMoney(H.lotExpandCost(4, 0)) + '</button>' +
+            '<button class="gloss lime" data-a="lotD"' + (H.D + 4 > max.d ? ' disabled' : '') + '>+4 m fondo · ' + CB.fmtMoney(H.lotExpandCost(0, 4)) + '</button></span>';
+          box.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => this.selAction(b.dataset.a, b.dataset)));
+          return;
+        }
         const tips = { select: 'Toca un objeto o una habitación para editarlos. Arrastra para mover la cámara; pellizca para el zoom.', room: 'Arrastra sobre la cuadrícula para dibujar una habitación.', door: 'Toca junto a una pared: verde = válido. Toca otra vez o ✓ para colocar o quitar.', window: 'Toca junto a una pared: verde = válido. Toca otra vez o ✓ para colocar o quitar.' };
         box.innerHTML = '<span>' + (tips[this.tool] || 'Elige un objeto del catálogo.') + '</span>' + ((this.tool === 'door' || this.tool === 'window') ? '<span class="acts"><button class="gloss lime" data-a="confirm">✓ Aplicar</button></span>' : '') + hint;
       }
@@ -510,6 +543,12 @@
 
     selAction(a, ds) {
       const H = this.house;
+      if (a === 'lotW' || a === 'lotD') {
+        const r = this.house.expandLot(a === 'lotW' ? 4 : 0, a === 'lotD' ? 4 : 0);
+        if (r.ok) this.toast('Lote ampliado a ' + r.w + ' × ' + r.d + ' m (−' + CB.fmtMoney(r.cost) + ')', 'money'); else this.toast(r.reason, 'fail');
+        this.renderSelbox();
+        return;
+      }
       if (a === 'confirm') { if (this.hover) this.clickBuild(this.hover); else this.toast('Toca primero el lugar en la casa.', 'fail'); }
       else if (a === 'rot') this.rotate();
       else if (a === 'cancel') { this.cancelTool(); this.view.clearPreview(); this.renderSelbox(); }
@@ -690,7 +729,7 @@
 
     // ---------------- guardado ----------------
     snapshot() {
-      return { version: 1, savedAt: new Date().toISOString(), funds: this.house.funds, house: this.house.toData(), sim: this.sim.toData(), progress: this.progress.toData() };
+      return { version: CB.SAVE_VERSION, savedAt: new Date().toISOString(), funds: this.house.funds, house: this.house.toData(), sim: this.sim.toData(), progress: this.progress.toData() };
     }
     save(silent) {
       try {
@@ -699,7 +738,7 @@
       } catch (e) { this.toast('No se pudo guardar: ' + e.message, 'fail'); }
     }
     applySave(s) {
-      if (!s || s.version !== 1 || !s.house || !s.sim) throw new Error('archivo no válido');
+      s = CB.migrateSave(s);
       if (this.mode === 'build') this.setMode('live');
       this.closePopup();
       this.setup(s.funds, s.house, s.sim, s.progress);

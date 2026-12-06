@@ -57,6 +57,7 @@
       this.saved = { wall: this.game.wallMode, bg: v.scene.background, fog: v.scene.fog, root: { p: v.root.position.clone(), r: v.root.rotation.y, s: v.root.scale.x } };
       v.scene.background = null; v.scene.fog = null;
       v.groups.lot.visible = false;
+      v.env.setVisible(false);
       v.arMode = mode;
       this.game.setWalls('down');
       document.body.classList.add('ar');
@@ -76,6 +77,7 @@
         this.saved = null;
       }
       v.groups.lot.visible = true; v.root.visible = true;
+      v.env.setVisible(true);
       v.arMode = null;
       this.view.renderer.xr.enabled = false;
       this.mode = null;
